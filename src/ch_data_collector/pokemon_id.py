@@ -58,6 +58,15 @@ _GENDER_SUFFIX_MAP: list[tuple[str, str]] = [
 ]
 
 
+# master 独自略号のフォームトークンと、 OCR 上の実画面表記の対応 (例:
+# パルデア単 ↔ コンバット). 無いと token check が落ちて原種に着地する.
+_FORM_OCR_ALIASES: dict[str, tuple[str, ...]] = {
+    "パルデア単": ("コンバット",),
+    "パルデア水": ("ウォーター",),
+    "パルデア炎": ("ブレイズ",),
+}
+
+
 def _normalize_ocr_species(ocr_name: str) -> str:
     """種族名 OCR テキストを照合用に正規化する (漢字字形フォールド + かな正規化 + 性別サフィックス変換)."""
     result = _kana_normalize(ocr_name.translate(_OCR_KANJI_TO_KANA))
@@ -110,7 +119,10 @@ def fuzzy_match_pokemon(
         )
         if token:
             ntoken = _kana_normalize(token)
-            if ntoken and ntoken in norm_ocr:
+            aliases = _FORM_OCR_ALIASES.get(token, ())
+            triggers = [ntoken] if ntoken else []
+            triggers.extend(_kana_normalize(a) for a in aliases)
+            if any(t and t in norm_ocr for t in triggers):
                 name_score = max(full, prefix)
             else:
                 # 別フォームが指定されている → ベース先頭一致で誤って押し上げない
